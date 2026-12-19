@@ -12,6 +12,7 @@ jobs:
       - run: tests/run.sh
       - run: ./build.command --no-open
       - run: |
-          lipo -verify_arch arm64 x86_64 AudioIO.app/Contents/MacOS/AudioIO
+          archs=$(lipo -archs AudioIO.app/Contents/MacOS/AudioIO)
+          [[ "$archs" == *arm64* && "$archs" == *x86_64* ]]
           cmp LICENSE AudioIO.app/Contents/Resources/LICENSE
           shasum -a 256 -c dist/SHA256SUMS

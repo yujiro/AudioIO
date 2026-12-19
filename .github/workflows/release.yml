@@ -2,17 +2,22 @@ name: Publish notarized DMG
 on:
   push:
     tags: ['v*']
+    branches: [main]
+env:
+  VERSION_TAG: ${{ github.ref_type == 'tag' && github.ref_name || 'v0.6.0' }}
 permissions:
   contents: read
 jobs:
   verify:
+    if: github.ref_type == 'tag' || github.event.head_commit.message == 'Publish existing v0.6.0 tag and correct universal build check'
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ env.VERSION_TAG }}
           persist-credentials: false
       - run: |
-          test "$GITHUB_REF_NAME" = "v$(plutil -extract CFBundleShortVersionString raw Info.plist)"
+          test "$VERSION_TAG" = "v$(plutil -extract CFBundleShortVersionString raw Info.plist)"
           tests/run.sh
           ./build.command --no-open
           shasum -a 256 -c dist/SHA256SUMS
@@ -26,10 +31,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ env.VERSION_TAG }}
           persist-credentials: false
       - env:
           GH_TOKEN: ${{ github.token }}
         run: |
           cd dist
           sha256sum AudioIO.dmg > SHA256.txt
-          gh release create "$GITHUB_REF_NAME" AudioIO.dmg SHA256.txt --verify-tag --title "AudioIO ${GITHUB_REF_NAME}" --notes-file ../RELEASE.md
+          gh release create "$VERSION_TAG" AudioIO.dmg SHA256.txt --verify-tag --title "AudioIO ${VERSION_TAG}" --notes-file ../RELEASE.md
