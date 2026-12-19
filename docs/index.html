@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AudioIO for Mac — 聞くのはAirPods。話すのはMac。</title>
+<meta name="description" content="AudioIOは、音が出る先と声を拾うマイクをメニューバーに表示し、入力と出力を別々に固定できるMac用の無料アプリです。macOS 11以降、Apple公証済み、MITライセンス。">
+<meta name="theme-color" content="#08121f">
+<link rel="canonical" href="https://yujiro.github.io/AudioIO/">
+<link rel="alternate" hreflang="ja" href="https://yujiro.github.io/AudioIO/">
+<link rel="alternate" hreflang="en" href="https://yujiro.github.io/AudioIO/en/">
+<link rel="alternate" hreflang="x-default" href="https://yujiro.github.io/AudioIO/en/">
+<link rel="icon" type="image/png" href="assets/icon.png">
+<link rel="apple-touch-icon" href="assets/icon.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="AudioIO">
+<meta property="og:locale" content="ja_JP">
+<meta property="og:title" content="AudioIO for Mac — 聞くのはAirPods。話すのはMac。">
+<meta property="og:description" content="メニューバーで、音が出る先とマイクが分かる。入力と出力を別々に固定できる、無料のMac用アプリ。">
+<meta property="og:url" content="https://yujiro.github.io/AudioIO/">
+<meta property="og:image" content="https://yujiro.github.io/AudioIO/assets/og-ja.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+
+<a class="lang-hint" id="lang-hint" href="en/" lang="en" data-lang="en">This page is also available in English →</a>
+
+<header class="menubar">
+  <div class="wrap">
+    <a class="brand" href="#top"><img src="assets/icon.png" alt="" width="26" height="26">AudioIO</a>
+    <nav aria-label="ページ内">
+      <a href="#how">使い方</a>
+      <a href="#install">インストール</a>
+      <a href="#trust">安心して使うために</a>
+    </nav>
+    <span class="spacer"></span>
+    <span class="status" aria-hidden="true">🔊 AirPods Pro　🎤 MacBook Proのマイク 🔒</span>
+    <a class="lang" href="en/" lang="en" hreflang="en" data-lang="en">English</a>
+  </div>
+</header>
+
+<main id="top">
+
+  <div class="hero">
+    <div class="wrap">
+      <div>
+        <p class="eyebrow">Mac用メニューバーアプリ・無料</p>
+        <h1><span>聞くのはAirPods。</span><span class="accent">話すのはMac。</span></h1>
+        <p class="lead">オンライン会議が始まる直前の「今、どのマイクになってる？」。AudioIOなら、目線を画面の上に移すだけで、音が出る先と声を拾うマイクが分かります。</p>
+        <div class="cta">
+          <a class="button" href="https://github.com/yujiro/AudioIO/releases/latest/download/AudioIO.dmg">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3v10M5.5 9 10 13.5 14.5 9M4 17h12"/></svg>
+            Mac版をダウンロード
+          </a>
+          <a class="text-link" href="#demo">15秒のデモを見る</a>
+        </div>
+        <ul class="facts">
+          <li>macOS 11以降</li>
+          <li>Appleシリコン・Intel</li>
+          <li>Apple公証済み</li>
+          <li>アカウント登録なし</li>
+        </ul>
+      </div>
+      <div class="hero-art">
+        <div class="bars" aria-hidden="true">
+          <i style="--h:18"></i><i style="--h:34"></i><i style="--h:52"></i><i style="--h:70"></i><i style="--h:58"></i><i style="--h:82"></i><i style="--h:96"></i><i style="--h:74"></i><i style="--h:60"></i><i style="--h:88"></i><i style="--h:66"></i><i style="--h:44"></i><i style="--h:72"></i><i style="--h:90"></i><i style="--h:62"></i><i style="--h:48"></i><i style="--h:76"></i><i style="--h:56"></i><i style="--h:38"></i><i style="--h:64"></i><i style="--h:42"></i><i style="--h:24"></i>
+        </div>
+        <img src="assets/ja-2.png" width="736" height="704" alt="AudioIOのメニュー。出力はAirPods Pro、入力はMacBook Proのマイクで、マイクに固定の鍵マークが付いている">
+      </div>
+    </div>
+  </div>
+
+  <section class="alt demo" id="demo">
+    <div class="wrap">
+      <div class="section-head">
+        <p class="eyebrow">15秒で見る</p>
+        <h2>つなぎ替えても、マイクはそのまま。</h2>
+        <p class="lead">Macの内蔵マイクを固定しておけば、イヤホンからスピーカーに切り替えるときもマイクを選び直さずに済みます。逆に出力だけ、あるいは両方を固定することもできます。</p>
+      </div>
+      <video id="demo-video" controls muted loop playsinline preload="none" poster="assets/poster-ja.jpg" width="1280" height="720" aria-label="AudioIOの操作の流れを示す15秒の無音デモ">
+        <source src="assets/demo-ja.mp4" type="video/mp4">
+        <a href="assets/demo-ja.mp4">デモ動画（MP4）を開く</a>
+      </video>
+      <p class="note">音声のないデモです。メニューと動画は、テスト用の機器名を使った実際のアプリUIの表示例で、物理機器の接続を記録した映像ではありません。</p>
+    </div>
+  </section>
+
+  <section id="how">
+    <div class="wrap">
+      <div class="section-head">
+        <p class="eyebrow">使い方</p>
+        <h2>メニューから選んで、固定するだけ。</h2>
+        <p class="lead">普段は静かにメニューバーにいて、必要なときだけ、すぐに手が届く。そんな小さな道具です。</p>
+      </div>
+      <div class="steps">
+        <input type="radio" name="step" id="s1" checked>
+        <input type="radio" name="step" id="s2">
+        <input type="radio" name="step" id="s3">
+        <input type="radio" name="step" id="s4">
+        <div class="steps-list">
+          <label for="s1"><span class="num">1</span><strong>いまの状態が見える</strong><span class="desc">AirPodsをつなぐと、出力も入力もAirPodsに。メニューバーを見れば分かります。</span></label>
+          <label for="s2"><span class="num">2</span><strong>マイクをMacに変える</strong><span class="desc">入力の一覧から「MacBook Proのマイク」を選びます。聞くのはAirPods、話すのはMac。</span></label>
+          <label for="s3"><span class="num">3</span><strong>マイクだけ固定する</strong><span class="desc">「現在のマイクを固定」を選ぶと、メニューバーに 🔒 が付きます。</span></label>
+          <label for="s4"><span class="num">4</span><strong>出力だけ切り替える</strong><span class="desc">スピーカーに切り替えても、マイクは固定したまま。選び直しはいりません。</span></label>
+        </div>
+        <div class="steps-stage">
+          <img class="shot1" src="assets/ja-0.png" width="736" height="704" loading="lazy" alt="出力も入力もAirPods Proが選ばれているメニュー">
+          <img class="shot2" src="assets/ja-1.png" width="736" height="704" loading="lazy" alt="入力がMacBook Proのマイクに変わったメニュー">
+          <img class="shot3" src="assets/ja-2.png" width="736" height="704" loading="lazy" alt="マイクが固定され、メニューバーに鍵マークが付いたメニュー">
+          <img class="shot4" src="assets/ja-3.png" width="736" height="704" loading="lazy" alt="出力をMacBook Proのスピーカーに変えても、マイクは固定されたままのメニュー">
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="alt" id="legend">
+    <div class="wrap">
+      <div class="section-head">
+        <p class="eyebrow">表示の読み方</p>
+        <h2>記号は5つだけ。</h2>
+        <p class="lead">メニューバーを広く使いたいときは、機器名を隠してアイコンだけの表示にもできます。</p>
+      </div>
+      <ul class="legend">
+        <li><span class="sym" aria-hidden="true">🔊</span><strong>出力</strong><span class="desc">音が出る先</span></li>
+        <li><span class="sym" aria-hidden="true">🎤</span><strong>入力</strong><span class="desc">声を拾うマイク</span></li>
+        <li><span class="sym" aria-hidden="true">✓</span><strong>現在の機器</strong><span class="desc">いま使われている機器</span></li>
+        <li><span class="sym" aria-hidden="true">🔒</span><strong>固定</strong><span class="desc">その側を固定している</span></li>
+        <li><span class="sym" aria-hidden="true">⚠️</span><strong>ずれている</strong><span class="desc">固定先と現在の機器が異なる</span></li>
+      </ul>
+    </div>
+  </section>
+
+  <section id="install">
+    <div class="wrap">
+      <div class="section-head">
+        <p class="eyebrow">インストール</p>
+        <h2>ドラッグして、開くだけ。</h2>
+        <p class="lead">開発ツールもアカウント登録もいりません。</p>
+      </div>
+      <ol class="install">
+        <li><h3>DMGを開く</h3><p>ダウンロードした AudioIO.dmg をダブルクリックします。</p></li>
+        <li><h3>Applicationsにドラッグ</h3><p>AudioIO を Applications フォルダにドラッグします。</p></li>
+        <li><h3>「アプリケーション」から起動</h3><p>Dockではなく、画面上部のメニューバーに表示されます。</p></li>
+      </ol>
+      <div class="install-cta">
+        <a class="button" href="https://github.com/yujiro/AudioIO/releases/latest/download/AudioIO.dmg">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3v10M5.5 9 10 13.5 14.5 9M4 17h12"/></svg>
+          Mac版をダウンロード
+        </a>
+        <a class="text-link" href="https://github.com/yujiro/AudioIO/releases">更新履歴・配布ファイル</a>
+      </div>
+      <div class="brew">
+        <h3>Homebrewを使う場合</h3>
+        <p>プロジェクトが管理するtapから導入できます。手動でインストール済みの場合は、二重に入れないでください。詳しくは <a href="https://github.com/yujiro/homebrew-audioio">Homebrewでの導入</a> をご覧ください。</p>
+<pre><code>brew tap yujiro/audioio
+brew install --cask yujiro/audioio/audioio</code></pre>
+      </div>
+    </div>
+  </section>
+
+  <section class="alt" id="trust">
+    <div class="wrap">
+      <div class="section-head">
+        <p class="eyebrow">安心して使うために</p>
+        <h2>しないことと、できないこと。</h2>
+        <p class="lead">小さな道具だからこそ、何をして何をしないのかをはっきり書いておきます。</p>
+      </div>
+      <div class="trust">
+        <div class="card yes">
+          <h3>安心できる理由</h3>
+          <ul>
+            <li><strong>録音、通信、利用追跡をしません。</strong></li>
+            <li><strong>署名と公証を取得済み。</strong> ANYTOOLS, K.K. のDeveloper ID署名とApple公証があります。</li>
+            <li><strong>無料・MITライセンス。</strong> <a href="https://github.com/yujiro/AudioIO">ソースコード</a>はすべて公開されています。</li>
+            <li><strong>幅広いMacで動きます。</strong> macOS 11以降、Appleシリコン・Intel向けのUniversalアプリ。日本語と英語に対応。</li>
+          </ul>
+        </div>
+        <div class="card know">
+          <h3>知っておいてほしいこと</h3>
+          <ul>
+            <li><strong>固定は「元へ戻そうとする」機能です。</strong> 起動中にMacの既定の機器が変わったとき、固定した機器に戻そうとします。</li>
+            <li><strong>機器が外れたときなどには、ほかの機器から音が出ることがあります。</strong></li>
+            <li><strong>会議アプリが独自に選んだ機器は対象外です。</strong> アプリ側の設定もあわせてご確認ください。</li>
+            <li><strong>音量調整や自動起動の機能はありません。</strong></li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="closing">
+    <div class="wrap">
+      <img src="assets/icon.png" width="512" height="512" alt="" loading="lazy">
+      <h2>次の会議の前に、メニューバーへ。</h2>
+      <p class="lead">気になる点や不具合は、<a href="https://github.com/yujiro/AudioIO/issues">GitHubのIssues</a>で教えてください。</p>
+      <div class="cta">
+        <a class="button" href="https://github.com/yujiro/AudioIO/releases/latest/download/AudioIO.dmg">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3v10M5.5 9 10 13.5 14.5 9M4 17h12"/></svg>
+          Mac版をダウンロード
+        </a>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <nav aria-label="リンク">
+      <a href="https://github.com/yujiro/AudioIO">ソースコード</a>
+      <a href="https://github.com/yujiro/AudioIO/releases">更新履歴・配布ファイル</a>
+      <a href="https://github.com/yujiro/homebrew-audioio">Homebrewでの導入</a>
+      <a href="https://github.com/yujiro/AudioIO/issues">ご意見・不具合報告</a>
+      <a href="en/" lang="en" hreflang="en" data-lang="en">English</a>
+    </nav>
+    <p>© 2026 ANYTOOLS, K.K.　MITライセンス</p>
+    <p>AirPods、Mac、macOSは、Apple Inc.の商標です。本ページの機器名はテスト用の表示例です。</p>
+  </div>
+</footer>
+
+<script>
+(function () {
+  // Remember an explicit language choice; otherwise offer English to non-Japanese browsers.
+  var KEY = 'audioio-lang', chosen = null;
+  try { chosen = localStorage.getItem(KEY); } catch (e) {}
+  document.querySelectorAll('[data-lang]').forEach(function (a) {
+    a.addEventListener('click', function () {
+      try { localStorage.setItem(KEY, a.getAttribute('data-lang')); } catch (e) {}
+    });
+  });
+  if (!chosen && !/^ja\b/i.test(navigator.language || '')) {
+    document.getElementById('lang-hint').classList.add('show');
+  }
+
+  // Play the silent demo only while it is on screen, and never for reduced-motion users.
+  var video = document.getElementById('demo-video');
+  if (video && 'IntersectionObserver' in window &&
+      !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        if (entry.isIntersecting) { var p = video.play(); if (p && p.catch) p.catch(function () {}); }
+        else { video.pause(); }
+      });
+    }, { threshold: 0.5 }).observe(video);
+  }
+})();
+</script>
+</body>
+</html>
