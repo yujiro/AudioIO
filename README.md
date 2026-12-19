@@ -4,7 +4,19 @@ macOSのメニューバーから、既定の出力先とマイクを切り替え
 
 **🔊 ヘッドホン　🎤 内蔵マイク**
 
-## ビルドと起動
+## Macにインストール
+
+**[AudioIO.dmg をダウンロード](https://raw.githubusercontent.com/yujiro/AudioIO/main/dist/AudioIO.dmg)**
+
+macOS 11以降のAppleシリコン搭載MacとIntel Macに対応。インストールに開発ツールは不要です。
+
+1. ダウンロードした **AudioIO.dmg** を開きます。
+2. **AudioIO.app** を隣の **Applications** フォルダにドラッグします。
+3. 「アプリケーション」から **AudioIO** を開きます。画面上部の 🔊 と 🎤 が目印です。
+
+旧版を使っている場合は先にメニューの「終了」を選んでください。配布版は ANYTOOLS, K.K. のDeveloper IDで署名し、Appleの公証を受けています。
+
+## ソースからビルドする場合
 
 macOS 11以降と、最新のXcodeまたはCommand Line Toolsが必要です。
 

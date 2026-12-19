@@ -20,7 +20,7 @@ bundle="$stage/AudioIO.app"
 mkdir -p "$bundle/Contents/MacOS"
 cp Info.plist "$bundle/Contents/Info.plist"
 plutil -lint "$bundle/Contents/Info.plist"
-xcrun --sdk macosx clang -fobjc-arc -fblocks -O2 -mmacosx-version-min=11.0 \
+xcrun --sdk macosx clang -arch arm64 -arch x86_64 -fobjc-arc -fblocks -O2 -mmacosx-version-min=11.0 \
   -framework AppKit -framework CoreAudio AudioIO.m -o "$bundle/Contents/MacOS/AudioIO"
 codesign --force --sign - "$bundle"
 codesign --verify --strict "$bundle"
@@ -30,4 +30,4 @@ if [[ -d "$bundle" ]]; then
   exit 1
 fi
 echo "作成しました: $destination"
-open "$destination"
+if [[ "${1:-}" != "--no-open" ]]; then open "$destination"; fi
