@@ -18,6 +18,8 @@ stage="$(mktemp -d "${TMPDIR:-/tmp}/audioio.XXXXXXXX")"
 trap 'rm -rf -- "$stage"' EXIT
 bundle="$stage/AudioIO.app"
 mkdir -p "$bundle/Contents/MacOS"
+mkdir -p "$bundle/Contents/Resources"
+cp Resources/AudioIO.icns LICENSE "$bundle/Contents/Resources/"
 cp Info.plist "$bundle/Contents/Info.plist"
 plutil -lint "$bundle/Contents/Info.plist"
 xcrun --sdk macosx clang -arch arm64 -arch x86_64 -fobjc-arc -fblocks -O2 -mmacosx-version-min=11.0 \

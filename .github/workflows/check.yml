@@ -1,0 +1,17 @@
+name: macOS checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: tests/run.sh
+      - run: ./build.command --no-open
+      - run: |
+          lipo -verify_arch arm64 x86_64 AudioIO.app/Contents/MacOS/AudioIO
+          cmp LICENSE AudioIO.app/Contents/Resources/LICENSE
+          shasum -a 256 -c dist/SHA256SUMS

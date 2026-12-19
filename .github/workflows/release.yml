@@ -1,0 +1,35 @@
+name: Publish notarized DMG
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          test "$GITHUB_REF_NAME" = "v$(plutil -extract CFBundleShortVersionString raw Info.plist)"
+          tests/run.sh
+          ./build.command --no-open
+          shasum -a 256 -c dist/SHA256SUMS
+          xcrun stapler validate dist/AudioIO.dmg
+          codesign --verify --strict -R='anchor apple generic and certificate leaf[subject.OU] = "86R4X729SZ"' dist/AudioIO.dmg
+  publish:
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd dist
+          sha256sum AudioIO.dmg > SHA256.txt
+          gh release create "$GITHUB_REF_NAME" AudioIO.dmg SHA256.txt --verify-tag --title "AudioIO ${GITHUB_REF_NAME}" --notes-file ../RELEASE.md

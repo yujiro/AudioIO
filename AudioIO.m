@@ -2,6 +2,25 @@
 #import <CoreAudio/CoreAudio.h>
 #include <stdlib.h>
 
+static BOOL japanese(void) {
+    return [NSLocale.preferredLanguages.firstObject hasPrefix:@"ja"];
+}
+#define L(ja,en) (japanese() ? (ja) : (en))
+
+// Each direction has its own retry budget. Stop if another app keeps overriding us.
+typedef struct { double start; unsigned attempts; } RestoreBudget;
+static BOOL allowRestore(RestoreBudget *b, double now) {
+    if (!b->attempts || now - b->start >= 10) *b = (RestoreBudget){now,0};
+    if (b->attempts >= 3) return NO;
+    b->attempts++;
+    return YES;
+}
+static BOOL compact(void) { return [NSUserDefaults.standardUserDefaults boolForKey:@"Compact"]; }
+static NSString *trimName(NSString *name) {
+    if (name.length <= 18) return name;
+    NSRange r = [name rangeOfComposedCharacterSequencesForRange:NSMakeRange(0,15)];
+    return [[name substringWithRange:r] stringByAppendingString:@"…"];
+}
 static AudioObjectPropertyAddress addr(AudioObjectPropertySelector selector, AudioObjectPropertyScope scope) {
     return (AudioObjectPropertyAddress){ selector, scope, kAudioObjectPropertyElementMain };
 }
@@ -9,6 +28,9 @@ static AudioObjectPropertyAddress defaultAddress(BOOL input) {
     return addr(input ? kAudioHardwarePropertyDefaultInputDevice : kAudioHardwarePropertyDefaultOutputDevice,
                 kAudioObjectPropertyScopeGlobal);
 }
+#ifdef AUDIOIO_TEST
+#include "tests/Devices.h"
+#else
 static OSStatus currentDevice(BOOL input, AudioDeviceID *device) {
     AudioObjectPropertyAddress property = defaultAddress(input);
     UInt32 size = sizeof(*device);
@@ -50,19 +72,9 @@ static NSString *deviceName(AudioDeviceID device) {
     if (AudioObjectGetPropertyData(device, &property, 0, NULL, &size, &value) == noErr && value) {
         return CFBridgingRelease(value);
     }
-    return [NSString stringWithFormat:@"オーディオ機器 %u", (unsigned int)device];
+    return [NSString stringWithFormat:L(@"オーディオ機器 %u", @"Audio device %u"), (unsigned int)device];
 }
 
-@interface AudioIO : NSObject <NSApplicationDelegate, NSMenuDelegate>
-@property (copy) NSString *inputStatus;
-@property (copy) NSString *outputStatus;
-@property (strong) NSStatusItem *statusItem;
-@end
-static NSString *routeName(BOOL input) {
-    AudioDeviceID device = 0;
-    if (currentDevice(input, &device)) return @"取得不可";
-    return device ? deviceName(device) : @"未設定";
-}
 static NSString *deviceUID(AudioDeviceID device) {
     if (!device) return nil;
     AudioObjectPropertyAddress p = addr(kAudioDevicePropertyDeviceUID, kAudioObjectPropertyScopeGlobal);
@@ -70,6 +82,24 @@ static NSString *deviceUID(AudioDeviceID device) {
     UInt32 size = sizeof(uid);
     if (AudioObjectGetPropertyData(device, &p, 0, NULL, &size, &uid)) return nil;
     return CFBridgingRelease(uid);
+}
+#endif
+
+@interface AudioIO : NSObject <NSApplicationDelegate, NSMenuDelegate> {
+    RestoreBudget budget[2];
+    BOOL listenerFailed;
+    BOOL launched;
+    unsigned selectionGeneration[2];
+}
+
+@property (copy) NSString *inputStatus;
+@property (copy) NSString *outputStatus;
+@property (strong) NSStatusItem *statusItem;
+@end
+static NSString *routeName(BOOL input) {
+    AudioDeviceID device = 0;
+    if (currentDevice(input, &device)) return L(@"取得不可", @"Unavailable");
+    return device ? deviceName(device) : L(@"未設定", @"None");
 }
 static NSString *pinKey(BOOL input) {
     return input ? @"PinnedInput" : @"PinnedOutput";
@@ -81,6 +111,7 @@ static NSDictionary *pin(BOOL input) {
 - (void)togglePin:(NSMenuItem *)sender {
     BOOL input = sender.tag == 1;
     NSUserDefaults *prefs = NSUserDefaults.standardUserDefaults;
+    budget[input] = (RestoreBudget){0};
     if (pin(input)) {
         [prefs removeObjectForKey:pinKey(input)];
     } else {
@@ -88,7 +119,7 @@ static NSDictionary *pin(BOOL input) {
         NSString *uid = currentDevice(input, &device) ? nil : deviceUID(device);
         if (!uid.length || ![uid isEqual:[sender representedObject]]) {
             NSAlert *alert = [NSAlert new];
-            alert.messageText = @"機器が変わったか、識別できません。メニューを開き直してください。";
+            alert.messageText = L(@"機器が変わったか、識別できません。メニューを開き直してください。", @"Device changed or cannot be identified. Reopen the menu.");
             [alert runModal];
             return;
         }
@@ -103,15 +134,21 @@ static NSDictionary *pin(BOOL input) {
         AudioDeviceID active = 0;
         NSArray *devices = availableDevices();
         if (!devices || currentDevice(input, &active)) {
-            status = @"機器情報の取得に失敗";
+            status = L(@"機器情報の取得に失敗", @"Could not read devices");
         } else if (![saved[@"uid"] isEqual:deviceUID(active)]) {
-            status = @"再接続待ち";
+            status = L(@"再接続待ち", @"Waiting for reconnection");
             for (NSNumber *n in devices) {
                 AudioDeviceID target = n.unsignedIntValue;
                 if (![saved[@"uid"] isEqual:deviceUID(target)] || !supports(target, input)) continue;
+                if (!allowRestore(&budget[input], NSProcessInfo.processInfo.systemUptime))
+                    return L(@"切替の競合を検出。固定を解除して再設定してください", @"Repeated changes. Unpin and pin again to retry.");
                 AudioObjectPropertyAddress p = defaultAddress(input);
                 OSStatus err = AudioObjectSetPropertyData(kAudioObjectSystemObject, &p, 0, NULL, sizeof(target), &target);
-                status = err ? [NSString stringWithFormat:@"復帰失敗（%d）", (int)err] : nil;
+                status = err ? [NSString stringWithFormat:L(@"復帰失敗（%d）", @"Restore failed (%d)"), (int)err] : nil;
+                if (!err && (currentDevice(input, &active) || ![saved[@"uid"] isEqual:deviceUID(active)])) {
+                    status = L(@"復帰を確認中", @"Checking pinned device…");
+                    [self performSelector:@selector(reconcile) withObject:nil afterDelay:1];
+                }
                 break;
             }
         }
@@ -119,6 +156,7 @@ static NSDictionary *pin(BOOL input) {
     return status;
 }
 - (void)reconcile {
+    [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(reconcile) object:nil];
     self.outputStatus = [self restorePin:NO];
     self.inputStatus = [self restorePin:YES];
     [self refreshTitle];
@@ -128,20 +166,44 @@ static NSDictionary *pin(BOOL input) {
     [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(reconcile) object:nil];
     [self performSelector:@selector(reconcile) withObject:nil afterDelay:0.4];
 }
+- (BOOL)matchesPin:(BOOL)input {
+    AudioDeviceID device = 0;
+    return !currentDevice(input, &device) && [pin(input)[@"uid"] isEqual:deviceUID(device)];
+}
 - (void)refreshTitle {
     NSString *outName = routeName(NO), *inName = routeName(YES);
     NSStatusBarButton *button = self.statusItem.button;
-    NSString *full = [NSString stringWithFormat:@"出力：%@  入力：%@", outName, inName];
-    NSString *outMark = pin(NO) ? (self.outputStatus ? @"⚠️" : @"🔒") : @"";
-    NSString *inMark = pin(YES) ? (self.inputStatus ? @"⚠️" : @"🔒") : @"";
-    NSString *title = [outName isEqualToString:inName]
-        ? [NSString stringWithFormat:@"🔊%@ 🎤%@ %@", outMark, inMark, inName]
-        : [NSString stringWithFormat:@"🔊 %@%@  🎤 %@%@", outName, outMark, inName, inMark];
-    if (![button.title isEqualToString:title]) {
-        button.title = title;
-        button.toolTip = full;
-        button.accessibilityLabel = full;
-    }
+    BOOL outOK = [self matchesPin:NO], inOK = [self matchesPin:YES];
+    NSString *locked = L(@"固定中", @"pinned"), *waiting = L(@"固定先と異なります", @"pinned device not active");
+    NSString *full = [NSString stringWithFormat:L(@"出力：%@ %@、入力：%@ %@", @"Output: %@ %@, Input: %@ %@"),
+        outName, pin(NO) ? (outOK ? locked : waiting) : @"",
+        inName, pin(YES) ? (inOK ? locked : waiting) : @""];
+    NSString *o = pin(NO) ? (outOK ? @"🔒" : @"⚠️") : @"";
+    NSString *i = pin(YES) ? (inOK ? @"🔒" : @"⚠️") : @"";
+    NSString *title;
+    if (compact()) title = [NSString stringWithFormat:@"🔊%@ 🎤%@", o, i];
+    else if ([outName isEqualToString:inName])
+        title = [NSString stringWithFormat:@"🔊%@ 🎤%@ %@", o, i, trimName(inName)];
+    else title = [NSString stringWithFormat:@"🔊 %@%@  🎤 %@%@", trimName(outName),o,trimName(inName),i];
+    if (![button.title isEqualToString:title]) button.title = title;
+    button.toolTip = full;
+    button.accessibilityLabel = full;
+}
+- (void)toggleCompact:(id)sender {
+    [NSUserDefaults.standardUserDefaults setBool:!compact() forKey:@"Compact"];
+    [self refreshTitle];
+}
+- (void)showGuide:(id)sender {
+    NSAlert *alert = [NSAlert new];
+    alert.messageText = L(@"AudioIOの使い方", @"Using AudioIO");
+    alert.informativeText = L(@"画面上部のメニューバーから切り替えられます。\n🔊 出力と 🎤 入力をクリックして選びます。✓ は現在の機器です。\n\n🔒 固定中は既定の機器を元に戻します。変更するには固定を解除してください。\n⚠️ 固定先と異なります。切断中は他の機器から音が出る場合があります。\n\n会議アプリで個別に選んだ機器は対象外です。", @"Click 🔊 🎤 in the menu bar to choose your Mac’s default output and input. ✓ marks the current device.\n\n🔒 AudioIO restores pinned defaults. Unpin before changing them.\n⚠️ The pinned device isn’t active. Sound may play elsewhere while disconnected.\n\nApps with their own device settings may ignore system defaults.");
+    [alert addButtonWithTitle:@"OK"];
+    [NSApp activateIgnoringOtherApps:YES];
+    [alert runModal];
+}
+- (BOOL)applicationShouldHandleReopen:(NSApplication *)app hasVisibleWindows:(BOOL)visible {
+    if (launched && !visible && !NSApp.modalWindow) [self showGuide:nil];
+    return NO;
 }
 - (void)applicationDidFinishLaunching:(NSNotification *)notification {
     self.statusItem = [[NSStatusBar systemStatusBar] statusItemWithLength:NSVariableStatusItemLength];
@@ -150,11 +212,21 @@ static NSDictionary *pin(BOOL input) {
         addr(kAudioHardwarePropertyDevices, kAudioObjectPropertyScopeGlobal)
     };
     for (int i = 0; i < 3; i++) {
-        AudioObjectAddPropertyListenerBlock(kAudioObjectSystemObject, &watched[i],
+        OSStatus result = AudioObjectAddPropertyListenerBlock(kAudioObjectSystemObject, &watched[i],
             dispatch_get_main_queue(), ^(UInt32 count, const AudioObjectPropertyAddress *changes) {
                 [self routeChanged];
             });
+        if (result) listenerFailed = YES;
     }
+    if (listenerFailed) {
+        NSTimer *poll = [NSTimer scheduledTimerWithTimeInterval:5 repeats:YES block:^(NSTimer *timer) {
+            [self reconcile];
+        }];
+        poll.tolerance = 1;
+    }
+    [NSWorkspace.sharedWorkspace.notificationCenter addObserverForName:NSWorkspaceDidWakeNotification object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note) {
+        [self routeChanged];
+    }];
     [NSNotificationCenter.defaultCenter addObserverForName:NSApplicationDidChangeScreenParametersNotification object:nil queue:nil usingBlock:^(NSNotification *note) {
         [self refreshTitle];
     }];
@@ -166,14 +238,10 @@ static NSDictionary *pin(BOOL input) {
     [self menuNeedsUpdate:menu];
     NSUserDefaults *prefs = NSUserDefaults.standardUserDefaults;
     if (![prefs boolForKey:@"DidShowWelcome"]) {
-        NSAlert *alert = [NSAlert new];
-        alert.messageText = @"AudioIOを起動しました";
-        alert.informativeText = @"画面上部のメニューバーから切り替えられます。\n入出力の機器名をクリックし、出力または入力の機器を選んでください。✓ が現在の機器です。";
-        [alert addButtonWithTitle:@"OK"];
-        [NSApp activateIgnoringOtherApps:YES];
-        [alert runModal];
+        [self showGuide:nil];
         [prefs setBool:YES forKey:@"DidShowWelcome"];
     }
+    launched = YES;
 }
 - (void)addText:(NSString *)text to:(NSMenu *)menu {
     NSMenuItem *row = [[NSMenuItem alloc] initWithTitle:text action:NULL keyEquivalent:@""];
@@ -181,12 +249,12 @@ static NSDictionary *pin(BOOL input) {
     [menu addItem:row];
 }
 - (void)appendDevices:(NSArray<NSNumber *> *)ids input:(BOOL)input to:(NSMenu *)menu {
-    [self addText:(input ? @"入力（マイク）" : @"出力（スピーカー）") to:menu];
-    if (!ids) { [self addText:@"Core Audioから機器一覧を取得できません。メニューを開き直してください" to:menu]; return; }
+    [self addText:(input ? L(@"入力（マイク）", @"Input (microphone)") : L(@"出力（スピーカー）", @"Output (speakers)")) to:menu];
+    if (!ids) { [self addText:L(@"Core Audioから機器一覧を取得できません。メニューを開き直してください", @"Core Audio could not list devices. Reopen the menu.") to:menu]; return; }
     AudioDeviceID selected = kAudioObjectUnknown;
     OSStatus readStatus = currentDevice(input, &selected);
-    if (readStatus) [self addText:[NSString stringWithFormat:@"既定の機器を取得できません（Core Audio %d）", (int)readStatus] to:menu];
-    else if (!selected) [self addText:@"既定の機器が未設定です" to:menu];
+    if (readStatus) [self addText:[NSString stringWithFormat:L(@"既定の機器を取得できません（Core Audio %d）", @"Cannot read default (Core Audio %d)"), (int)readStatus] to:menu];
+    else if (!selected) [self addText:L(@"既定の機器が未設定です", @"No default device") to:menu];
     NSMutableArray<NSMenuItem *> *rows = [NSMutableArray array];
     NSCountedSet<NSString *> *names = [[NSCountedSet alloc] init];
     for (NSNumber *number in ids) {
@@ -197,12 +265,13 @@ static NSDictionary *pin(BOOL input) {
         NSMenuItem *row = [[NSMenuItem alloc] initWithTitle:name action:@selector(selectDevice:) keyEquivalent:@""];
         row.target = self;
         row.representedObject = number;
-        if (pin(input)) row.enabled = NO;
+        row.identifier = deviceUID(device);
+        if (pin(input) || !row.identifier.length) row.enabled = NO;
         row.tag = input ? 1 : 0;
         row.state = device == selected ? NSControlStateValueOn : NSControlStateValueOff;
         [rows addObject:row];
     }
-    if (!rows.count) { [self addText:@"既定に設定できる機器がありません。接続を確認してください" to:menu]; return; }
+    if (!rows.count) { [self addText:L(@"既定に設定できる機器がありません。接続を確認してください", @"No eligible devices. Check your connections.") to:menu]; return; }
     [rows sortUsingComparator:^NSComparisonResult(NSMenuItem *a, NSMenuItem *b) {
         if (a.state != b.state) return a.state == NSControlStateValueOn ? NSOrderedAscending : NSOrderedDescending;
         NSComparisonResult result = [a.title localizedStandardCompare:b.title];
@@ -219,7 +288,7 @@ static NSDictionary *pin(BOOL input) {
     NSDictionary *saved = pin(input);
     AudioDeviceID device = 0;
     NSString *uid = currentDevice(input, &device) ? nil : deviceUID(device);
-    NSString *label = saved ? [NSString stringWithFormat:@"%@「%@」の固定を解除", input ? @"マイク" : @"出力", saved[@"name"]] : (input ? @"現在のマイクを固定" : @"現在の出力を固定");
+    NSString *label = saved ? [NSString stringWithFormat:L(@"%@「%@」の固定を解除", @"Unpin %@ · %@"), input ? L(@"マイク", @"microphone") : L(@"出力", @"output"), saved[@"name"]] : (input ? L(@"現在のマイクを固定", @"Pin current microphone") : L(@"現在の出力を固定", @"Pin current output"));
     NSMenuItem *toggle = [[NSMenuItem alloc] initWithTitle:label action:@selector(togglePin:) keyEquivalent:@""];
     toggle.target = self;
     toggle.tag = input;
@@ -227,8 +296,9 @@ static NSDictionary *pin(BOOL input) {
     toggle.enabled = saved || uid.length;
     [menu addItem:toggle];
     NSString *status = input ? self.inputStatus : self.outputStatus;
-    if (saved && status) [self addText:status to:menu];
-    if (!saved && !uid.length) [self addText:@"固定できる機器を識別できません" to:menu];
+    if (saved && ![self matchesPin:input])
+        [self addText:status ?: L(@"固定先を確認中", @"Checking pin…") to:menu];
+    if (!saved && !uid.length) [self addText:L(@"固定できる機器を識別できません", @"Cannot identify a device to pin") to:menu];
 }
 - (void)menuNeedsUpdate:(NSMenu *)menu {
     [self refreshTitle];
@@ -240,7 +310,14 @@ static NSDictionary *pin(BOOL input) {
     [self appendDevices:devices input:YES to:menu];
     [self addPinControl:YES to:menu];
     [menu addItem:NSMenuItem.separatorItem];
-    NSMenuItem *quit = [[NSMenuItem alloc] initWithTitle:@"終了" action:@selector(terminate:) keyEquivalent:@""];
+    if (listenerFailed) [self addText:L(@"変更通知を取得できないため定期確認中", @"Notifications unavailable. Checking periodically.") to:menu];
+    NSMenuItem *mini = [menu addItemWithTitle:L(@"アイコンのみ表示", @"Show icons only") action:@selector(toggleCompact:) keyEquivalent:@""];
+    mini.target = self;
+    mini.state = compact() ? NSControlStateValueOn : NSControlStateValueOff;
+    NSString *v = [NSBundle.mainBundle objectForInfoDictionaryKey:@"CFBundleShortVersionString"] ?: @"";
+    NSMenuItem *help = [menu addItemWithTitle:[NSString stringWithFormat:L(@"使い方 · AudioIO %@", @"Help · AudioIO %@"),v] action:@selector(showGuide:) keyEquivalent:@""];
+    help.target = self;
+    NSMenuItem *quit = [[NSMenuItem alloc] initWithTitle:L(@"終了", @"Quit AudioIO") action:@selector(terminate:) keyEquivalent:@""];
     quit.target = NSApp;
     [menu addItem:quit];
 }
@@ -248,18 +325,40 @@ static NSDictionary *pin(BOOL input) {
     BOOL input = sender.tag == 1;
     AudioDeviceID selected = kAudioObjectUnknown;
     AudioDeviceID target = [(NSNumber *)sender.representedObject unsignedIntValue];
-    if (currentDevice(input, &selected) == noErr && selected == target) return;
+    if (pin(input) || (currentDevice(input, &selected) == noErr && selected == target)) return;
     AudioObjectPropertyAddress property = defaultAddress(input);
+    if (!sender.identifier.length || ![sender.identifier isEqual:deviceUID(target)] || !supports(target, input)) {
+        NSAlert *alert = [NSAlert new];
+        alert.messageText = L(@"機器が変わりました。メニューを開き直してください。", @"Device changed. Please reopen the menu.");
+        [alert runModal];
+        return;
+    }
+    unsigned generation = ++selectionGeneration[input];
     OSStatus status = AudioObjectSetPropertyData(kAudioObjectSystemObject, &property, 0, NULL, sizeof(target), &target);
-    if (status == noErr) return;
+    if (status == noErr) {
+        NSString *name = sender.title;
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC),dispatch_get_main_queue(), ^{
+            AudioDeviceID actual = 0;
+            if (self->selectionGeneration[input] != generation) return;
+            if (!pin(input) && (currentDevice(input,&actual) || actual != target)) {
+                NSAlert *warning = [NSAlert new];
+                warning.messageText = [NSString stringWithFormat:L(@"「%@」への切替を確認できませんでした", @"Could not confirm the switch to %@"), name];
+                warning.informativeText = L(@"接続と他のアプリの設定を確認してください。", @"Check the connection and other apps’ device settings.");
+                [warning runModal];
+            }
+            [self refreshTitle];
+        });
+        return;
+    }
     NSAlert *alert = [[NSAlert alloc] init];
-    alert.messageText = input ? @"入力を切り替えられませんでした" : @"出力を切り替えられませんでした";
-    alert.informativeText = [NSString stringWithFormat:@"「%@」の接続を確認して、もう一度選んでください。（エラー %d）", sender.title, (int)status];
+    alert.messageText = input ? L(@"入力を切り替えられませんでした", @"Could not switch input") : L(@"出力を切り替えられませんでした", @"Could not switch output");
+    alert.informativeText = [NSString stringWithFormat:L(@"「%@」の接続を確認して、もう一度選んでください。（エラー %d）", @"Check the connection to %@ and try again (error %d)."), sender.title, (int)status];
     [alert addButtonWithTitle:@"OK"];
     [NSApp activateIgnoringOtherApps:YES];
     [alert runModal];
 }
 @end
+#ifndef AUDIOIO_TEST
 int main(int argc, const char *argv[]) {
     @autoreleasepool {
         NSApplication *app = NSApplication.sharedApplication;
@@ -270,3 +369,4 @@ int main(int argc, const char *argv[]) {
     }
     return 0;
 }
+#endif

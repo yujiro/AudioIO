@@ -1,0 +1,55 @@
+#define AUDIOIO_TEST
+#import "../AudioIO.m"
+#include <assert.h>
+
+static void savePin(BOOL input, AudioDeviceID d) {
+    [NSUserDefaults.standardUserDefaults setObject:@{@"uid":deviceUID(d),@"name":deviceName(d)} forKey:pinKey(input)];
+}
+static void clearPins(void) {
+    for (int i=0;i<2;i++) [NSUserDefaults.standardUserDefaults removeObjectForKey:pinKey(i)];
+}
+int main(void) {
+    @autoreleasepool {
+        clearPins();
+        AudioIO *app = [AudioIO new];
+        connected = @[@1,@2,@3,@4];
+        for (unsigned mask=0;mask<4;mask++) {
+            clearPins();
+            activeIDs[0]=3; activeIDs[1]=4;
+            if (mask&1) savePin(NO,1);
+            if (mask&2) savePin(YES,2);
+            [app reconcile];
+            assert(activeIDs[0]==((mask&1)?1:3));
+            assert(activeIDs[1]==((mask&2)?2:4));
+        }
+        connected = @[@3,@4]; activeIDs[0]=3; activeIDs[1]=4;
+        int before = writes;
+        [app reconcile];
+        assert(app.inputStatus && app.outputStatus && before==writes);
+        connected = @[@1,@2,@3,@4];
+        [app reconcile];
+        assert(!app.inputStatus && !app.outputStatus && activeIDs[0]==1 && activeIDs[1]==2);
+        activeIDs[0]=3;
+        [app reconcile];
+        assert(app.outputStatus && activeIDs[0]==3);
+        RestoreBudget b={0};
+        assert(allowRestore(&b,1) && allowRestore(&b,2) && allowRestore(&b,3));
+        assert(!allowRestore(&b,4) && allowRestore(&b,11));
+        app=[AudioIO new]; fault=-123;
+        [app reconcile]; assert([app.outputStatus containsString:@"-123"]);
+        fault=0; ignoreWrite=YES; [app reconcile]; assert(app.outputStatus);
+        assert([trimName(@"0123456789abcdefghi") hasSuffix:@"…"]);
+        clearPins();
+        if (getenv("MENU_TEST")) {
+            [NSApplication sharedApplication];
+            NSMenu *menu=[NSMenu new]; menu.autoenablesItems=NO;
+            connected=@[@1,@2,@3,@4,@5,@7];
+            [app menuNeedsUpdate:menu];
+            assert([menu itemWithTitle:@"USB Audio（5）"] && [menu itemWithTitle:@"USB Audio（7）"]);
+            assert([menu itemWithTitle:L(@"現在のマイクを固定",@"Pin current microphone")]);
+            connected=@[]; [app menuNeedsUpdate:menu];
+            assert([menu itemWithTitle:L(@"終了",@"Quit AudioIO")]);
+        }
+        puts("PASS: independent pins, removal, reconnect, rate limit, rejected and delayed changes, truncation");
+    }
+}
