@@ -1,9 +1,9 @@
-# AudioIO Camera • 0.7.0 preview
+# AudioIO Camera • 0.7.1 preview
 
 This branch adds an optional virtual camera for macOS 13+. Activation and video delivery to meeting clients still need hardware testing. The stable audio release remains separate.
 
 1. Quit the older AudioIO. Keep it as a backup outside Applications. Install this signed app in Applications and open it.
-2. Select **Enable virtual camera** in the AudioIO menu and approve the camera extension in System Settings. Restart the meeting client if needed.
+2. Open **AudioIO Settings** for links to Login Items, Camera and Sound. Select **Enable virtual camera** in the AudioIO menu and approve the camera extension in System Settings. Restart the meeting client if needed.
 3. Choose a camera, select **Start video** and grant camera access. In the meeting client, choose **AudioIO Camera**. Switch the source in AudioIO. Pinning prevents changes until unpinned.
 4. **Stop video** after the call. Closing a meeting does not stop capture. Other apps with camera access may also use the virtual feed. AudioIO processes video locally without recording or networking. A disconnected camera requires a manual restart of video.
 5. Stop video and choose **Remove virtual camera** before uninstalling.
@@ -14,6 +14,6 @@ For a signed build in a clean checkout set AUDIOIO_PROFILE to the host Developer
 
 macOS 13以降向けの試験版です。拡張機能の有効化と会議アプリへの映像出力は実機未確認です。
 
-旧版を終了して別の場所に保管し、署名済みの試験版をアプリケーションに入れて起動します。「仮想カメラを有効にする」を選び、システム設定で承認します。カメラを選び「映像を開始」でアクセスを許可します。会議アプリで一度「AudioIO Camera」を選び、以後はメニューバーで切り替えます。固定中は解除するまで変更できません。切断後は手動で映像を再開してください。
+旧版を終了して別の場所に保管し、署名済みの試験版をアプリケーションに入れて起動します。「AudioIO の設定…」から機能拡張・カメラ・サウンドの各設定を開けます。メニューの「仮想カメラを有効にする」を選び、システム設定で承認します。カメラを選び「映像を開始」でアクセスを許可します。会議アプリで一度「AudioIO Camera」を選び、以後はメニューバーで切り替えます。固定中は解除するまで変更できません。切断後は手動で映像を再開してください。
 
 会議終了後も撮影が続き、カメラへのアクセスを許可した他のアプリも映像を利用できます。必ず「映像を停止」を選んでください。AudioIOは映像を端末内で処理し、保存や通信はしません。アンインストール前に映像を停止し「仮想カメラを削除」を選びます。

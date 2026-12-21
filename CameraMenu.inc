@@ -43,7 +43,7 @@
     if ([alert runModal]!=NSAlertFirstButtonReturn) return;
     [AVCaptureDevice requestAccessForMediaType:AVMediaTypeVideo completionHandler:^(BOOL granted){
         dispatch_async(dispatch_get_main_queue(),^{
-            if (!granted) self.videoMessage=L(@"システム設定でカメラへのアクセスを許可してください",@"Allow camera access in System Settings");
+            if (!granted) { self.videoMessage=L(@"システム設定でカメラへのアクセスを許可してください",@"Allow camera access in System Settings"); [self showSettings:nil]; }
             else if ([uid isEqual:[self.choice activeIn:videoDevices()]]) [self startCamera];
         });
     }];
@@ -56,11 +56,13 @@
     self.videoMessage=nil;
     if (self.sending) [self startCamera];
     [self refreshCameras];
+    [self updateSettings];
 }
 - (void)pinCamera:(NSMenuItem *)sender {
     if (![self.choice togglePin:sender.representedObject available:videoDevices()])
         self.videoMessage=L(@"選択を確認してください",@"Check your selection");
     [self refreshCameras];
+    [self updateSettings];
 }
 - (void)extensionAction:(NSMenuItem *)sender {
     if (@available(macOS 13,*)) {
@@ -74,17 +76,23 @@
     }
 }
 - (void)requestNeedsUserApproval:(OSSystemExtensionRequest *)request {
+    self.approvalPending=YES;
     self.videoMessage=L(@"システム設定でAudioIO Cameraを許可してください",@"Approve AudioIO Camera in System Settings");
+    [self showSettings:nil];
 }
 - (OSSystemExtensionReplacementAction)request:(OSSystemExtensionRequest *)r actionForReplacingExtension:(OSSystemExtensionProperties *)old withExtension:(OSSystemExtensionProperties *)new {
     return [new.bundleVersion compare:old.bundleVersion options:NSNumericSearch]==NSOrderedAscending ? OSSystemExtensionReplacementActionCancel : OSSystemExtensionReplacementActionReplace;
 }
 - (void)request:(OSSystemExtensionRequest *)r didFinishWithResult:(OSSystemExtensionRequestResult)result {
+    self.approvalPending=NO;
     self.videoMessage=result==OSSystemExtensionRequestCompleted ? nil : L(@"Macを再起動してください",@"Restart your Mac");
     [self refreshCameras];
+    [self updateSettings];
 }
 - (void)request:(OSSystemExtensionRequest *)r didFailWithError:(NSError *)error {
+    self.approvalPending=NO;
     self.videoMessage=[NSString stringWithFormat:L(@"拡張エラー %ld。アプリケーションから起動してください",@"Extension error %ld. Launch from Applications"),(long)error.code];
+    [self showSettings:nil];
     NSAlert *alert=[NSAlert alertWithError:error];
     [alert runModal];
 }

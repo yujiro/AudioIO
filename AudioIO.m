@@ -86,13 +86,15 @@ static NSString *deviceUID(AudioDeviceID device) {
 #endif
 
 #import "CameraFeed.h"
-@interface AudioIO : NSObject <NSApplicationDelegate, NSMenuDelegate, OSSystemExtensionRequestDelegate> {
+@interface AudioIO : NSObject <NSApplicationDelegate, NSMenuDelegate, NSWindowDelegate, OSSystemExtensionRequestDelegate> {
     RestoreBudget budget[2];
     BOOL listenerFailed;
     BOOL launched;
     unsigned selectionGeneration[2];
 }
 
+@property (strong) NSWindow *settings;
+@property BOOL approvalPending;
 @property (strong) CameraChoice *choice;
 @property (strong) CameraFeed *feed;
 @property (copy) NSString *videoMessage;
@@ -324,6 +326,7 @@ static NSDictionary *pin(BOOL input) {
         [self addText:status ?: L(@"固定先を確認中", @"Checking pin…") to:menu];
     if (!saved && !uid.length) [self addText:L(@"固定できる機器を識別できません", @"Cannot identify a device to pin") to:menu];
 }
+#include "Settings.inc"
 #include "CameraMenu.inc"
 - (void)menuNeedsUpdate:(NSMenu *)menu {
 #ifndef AUDIOIO_TEST
@@ -347,6 +350,7 @@ static NSDictionary *pin(BOOL input) {
     mini.target = self;
     mini.state = compact() ? NSControlStateValueOn : NSControlStateValueOff;
     NSString *v = [NSBundle.mainBundle objectForInfoDictionaryKey:@"CFBundleShortVersionString"] ?: @"";
+    [menu addItemWithTitle:L(@"AudioIO の設定…",@"AudioIO Settings…") action:@selector(showSettings:) keyEquivalent:@""].target=self;
     NSMenuItem *help = [menu addItemWithTitle:[NSString stringWithFormat:L(@"使い方 · AudioIO %@", @"Help · AudioIO %@"),v] action:@selector(showGuide:) keyEquivalent:@""];
     help.target = self;
     NSMenuItem *quit = [[NSMenuItem alloc] initWithTitle:L(@"終了", @"Quit AudioIO") action:@selector(terminate:) keyEquivalent:@""];

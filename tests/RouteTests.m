@@ -48,6 +48,11 @@ int main(void) {
             assert([menu itemWithTitle:@"USB Audio（5）"] && [menu itemWithTitle:@"USB Audio（7）"]);
             assert([menu itemWithTitle:L(@"現在のマイクを固定",@"Pin current microphone")]);
             connected=@[]; [app menuNeedsUpdate:menu];
+            NSMenuItem *settings=[menu itemWithTitle:L(@"AudioIO の設定…",@"AudioIO Settings…")];
+            assert(settings && settings.target==app && settings.action==@selector(showSettings:));
+            [app showSettings:nil];
+            assert(app.settings.visible && app.settings.frame.size.height>100);
+            [app.settings close];
             assert([menu itemWithTitle:L(@"終了",@"Quit AudioIO")]);
         }
         puts("PASS: independent pins, removal, reconnect, rate limit, rejected and delayed changes, truncation");
