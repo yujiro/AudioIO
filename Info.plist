@@ -10,10 +10,13 @@
   <key>CFBundleIdentifier</key><string>app.anytools.local.audio-io</string>
   <key>CFBundleName</key><string>AudioIO</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>0.6.0</string>
-  <key>CFBundleVersion</key><string>6</string>
+  <key>CFBundleShortVersionString</key><string>0.7.0</string>
+  <key>CFBundleVersion</key><string>8</string>
   <key>LSMinimumSystemVersion</key><string>11.0</string>
   <key>LSUIElement</key><true/>
   <key>NSHighResolutionCapable</key><true/>
+  <key>NSCameraUsageDescription</key><string>Send the camera you select to AudioIO Camera for video calls. No recording.</string>
+  <key>NSCameraUseContinuityCameraDeviceType</key><true/>
+  <key>NSSystemExtensionUsageDescription</key><string>Enable AudioIO Camera as a virtual video device.</string>
 </dict>
 </plist>

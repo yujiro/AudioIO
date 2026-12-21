@@ -85,13 +85,19 @@ static NSString *deviceUID(AudioDeviceID device) {
 }
 #endif
 
-@interface AudioIO : NSObject <NSApplicationDelegate, NSMenuDelegate> {
+#import "CameraFeed.h"
+@interface AudioIO : NSObject <NSApplicationDelegate, NSMenuDelegate, OSSystemExtensionRequestDelegate> {
     RestoreBudget budget[2];
     BOOL listenerFailed;
     BOOL launched;
     unsigned selectionGeneration[2];
 }
 
+@property (strong) CameraChoice *choice;
+@property (strong) CameraFeed *feed;
+@property (copy) NSString *videoMessage;
+@property (copy) NSDictionary *videoDevices;
+@property BOOL sending;
 @property (copy) NSString *inputStatus;
 @property (copy) NSString *outputStatus;
 @property (strong) NSStatusItem *statusItem;
@@ -185,6 +191,16 @@ static NSDictionary *pin(BOOL input) {
     else if ([outName isEqualToString:inName])
         title = [NSString stringWithFormat:@"🔊%@ 🎤%@ %@", o, i, trimName(inName)];
     else title = [NSString stringWithFormat:@"🔊 %@%@  🎤 %@%@", trimName(outName),o,trimName(inName),i];
+    if (self.choice.uid) {
+        NSString *name=self.videoDevices[self.choice.uid];
+        NSString *mark=name ? (self.choice.pinned ? @"🔒" : @"") : @"⚠️";
+        NSString *state=self.sending ? @"🔴" : @"";
+        NSString *label=name ?: self.choice.name;
+        title=[title stringByAppendingFormat:@"  📷%@%@%@",state,compact()?@"":trimName(label),mark];
+        full=[full stringByAppendingFormat:L(@"、カメラ %@ %@ %@",@", Camera %@ %@ %@"),label,
+            name ? (self.choice.pinned ? locked : @"") : L(@"未接続",@"Disconnected"),
+            self.sending ? L(@"送信中",@"Sending") : L(@"停止中",@"Off")];
+    }
     if (![button.title isEqualToString:title]) button.title = title;
     button.toolTip = full;
     button.accessibilityLabel = full;
@@ -196,7 +212,7 @@ static NSDictionary *pin(BOOL input) {
 - (void)showGuide:(id)sender {
     NSAlert *alert = [NSAlert new];
     alert.messageText = L(@"AudioIOの使い方", @"Using AudioIO");
-    alert.informativeText = L(@"画面上部のメニューバーから切り替えられます。\n🔊 出力と 🎤 入力をクリックして選びます。✓ は現在の機器です。\n\n🔒 固定中は既定の機器を元に戻します。変更するには固定を解除してください。\n⚠️ 固定先と異なります。切断中は他の機器から音が出る場合があります。\n\n会議アプリで個別に選んだ機器は対象外です。", @"Click 🔊 🎤 in the menu bar to choose your Mac’s default output and input. ✓ marks the current device.\n\n🔒 AudioIO restores pinned defaults. Unpin before changing them.\n⚠️ The pinned device isn’t active. Sound may play elsewhere while disconnected.\n\nApps with their own device settings may ignore system defaults.");
+    alert.informativeText = L(@"画面上部のメニューバーから切り替えられます。\n🔊 出力と 🎤 入力をクリックして選びます。✓ は現在の機器です。\n\n🔒 固定中は既定の機器を元に戻します。変更するには固定を解除してください。\n⚠️ 固定先と異なります。切断中は他の機器から音が出る場合があります。\n\n📷 映像は拡張を有効にし、会議アプリでAudioIO Cameraを選択します。🔴 は送信中です。会議後は映像を停止してください。", @"Click 🔊 🎤 in the menu bar to choose your Mac’s default output and input. ✓ marks the current device.\n\n🔒 AudioIO restores pinned defaults. Unpin before changing them.\n⚠️ The pinned device isn’t active. Sound may play elsewhere while disconnected.\n\nFor video, enable the extension and select AudioIO Camera in your meeting app. 🔴 means sending. Stop video after your call.");
     [alert addButtonWithTitle:@"OK"];
     [NSApp activateIgnoringOtherApps:YES];
     [alert runModal];
@@ -230,6 +246,14 @@ static NSDictionary *pin(BOOL input) {
     [NSNotificationCenter.defaultCenter addObserverForName:NSApplicationDidChangeScreenParametersNotification object:nil queue:nil usingBlock:^(NSNotification *note) {
         [self refreshTitle];
     }];
+    if (@available(macOS 13,*)) {
+        self.choice=[[CameraChoice alloc] initWithStore:NSUserDefaults.standardUserDefaults];
+        for (NSString *name in @[AVCaptureDeviceWasConnectedNotification,AVCaptureDeviceWasDisconnectedNotification])
+            [NSNotificationCenter.defaultCenter addObserverForName:name object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note){ [self refreshCameras]; }];
+        for (NSString *name in @[NSWorkspaceWillSleepNotification,NSWorkspaceSessionDidResignActiveNotification,NSWorkspaceScreensDidSleepNotification])
+            [NSWorkspace.sharedWorkspace.notificationCenter addObserverForName:name object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note){ [self stopCamera:nil]; }];
+        [self refreshCameras];
+    }
     NSMenu *menu = [[NSMenu alloc] initWithTitle:@"AudioIO"];
     menu.autoenablesItems = NO;
     menu.delegate = self;
@@ -300,7 +324,11 @@ static NSDictionary *pin(BOOL input) {
         [self addText:status ?: L(@"固定先を確認中", @"Checking pin…") to:menu];
     if (!saved && !uid.length) [self addText:L(@"固定できる機器を識別できません", @"Cannot identify a device to pin") to:menu];
 }
+#include "CameraMenu.inc"
 - (void)menuNeedsUpdate:(NSMenu *)menu {
+#ifndef AUDIOIO_TEST
+    if (@available(macOS 13,*)) [self refreshCameras];
+#endif
     [self refreshTitle];
     [menu removeAllItems];
     NSArray<NSNumber *> *devices = availableDevices();
@@ -310,6 +338,10 @@ static NSDictionary *pin(BOOL input) {
     [self appendDevices:devices input:YES to:menu];
     [self addPinControl:YES to:menu];
     [menu addItem:NSMenuItem.separatorItem];
+#ifndef AUDIOIO_TEST
+    [self appendCameras:menu];
+    [menu addItem:NSMenuItem.separatorItem];
+#endif
     if (listenerFailed) [self addText:L(@"変更通知を取得できないため定期確認中", @"Notifications unavailable. Checking periodically.") to:menu];
     NSMenuItem *mini = [menu addItemWithTitle:L(@"アイコンのみ表示", @"Show icons only") action:@selector(toggleCompact:) keyEquivalent:@""];
     mini.target = self;

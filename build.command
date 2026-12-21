@@ -23,8 +23,22 @@ cp Resources/AudioIO.icns LICENSE "$bundle/Contents/Resources/"
 cp Info.plist "$bundle/Contents/Info.plist"
 plutil -lint "$bundle/Contents/Info.plist"
 xcrun --sdk macosx clang -arch arm64 -arch x86_64 -fobjc-arc -fblocks -O2 -mmacosx-version-min=11.0 \
-  -framework AppKit -framework CoreAudio AudioIO.m -o "$bundle/Contents/MacOS/AudioIO"
-codesign --force --sign - "$bundle"
+  -framework AppKit -framework CoreAudio -framework CoreMediaIO -framework AVFoundation -framework CoreMedia -framework CoreVideo -framework CoreImage -framework SystemExtensions -framework CoreGraphics AudioIO.m -o "$bundle/Contents/MacOS/AudioIO"
+extension="$bundle/Contents/Library/SystemExtensions/app.anytools.local.audio-io.camera.systemextension"
+mkdir -p "$extension/Contents/MacOS"
+cp CameraExtension/Info.plist "$extension/Contents/"
+xcrun --sdk macosx clang -arch arm64 -arch x86_64 -fobjc-arc -fblocks -O2 -mmacosx-version-min=13.0 \
+  -framework Foundation -framework CoreMediaIO -framework CoreMedia -framework CoreVideo \
+  CameraExtension/main.m -o "$extension/Contents/MacOS/AudioIOCamera"
+if [[ -n "${AUDIOIO_PROFILE:-}" ]]; then
+  : "${AUDIOIO_SIGN_ID:?Supply a Developer ID identity}"
+  cp "$AUDIOIO_PROFILE" "$bundle/Contents/embedded.provisionprofile"
+  codesign --force --options runtime --timestamp --sign "$AUDIOIO_SIGN_ID" --entitlements CameraExtension/Extension.entitlements "$extension"
+  codesign --force --options runtime --timestamp --sign "$AUDIOIO_SIGN_ID" --entitlements CameraExtension/Host.entitlements "$bundle"
+else
+  codesign --force --sign - "$extension"
+  codesign --force --sign - "$bundle"
+fi
 codesign --verify --strict "$bundle"
 mv -n "$bundle" "$destination"
 if [[ -d "$bundle" ]]; then
