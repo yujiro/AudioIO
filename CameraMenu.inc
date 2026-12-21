@@ -70,6 +70,7 @@
         OSSystemExtensionRequest *r=sender.tag ?
           [OSSystemExtensionRequest deactivationRequestForExtension:CameraExtensionID queue:dispatch_get_main_queue()] :
           [OSSystemExtensionRequest activationRequestForExtension:CameraExtensionID queue:dispatch_get_main_queue()];
+        self.change=r;
         r.delegate=self;
         self.videoMessage=L(@"拡張の処理中…",@"Processing extension request…");
         [OSSystemExtensionManager.sharedManager submitRequest:r];
@@ -84,12 +85,22 @@
     return [new.bundleVersion compare:old.bundleVersion options:NSNumericSearch]==NSOrderedAscending ? OSSystemExtensionReplacementActionCancel : OSSystemExtensionReplacementActionReplace;
 }
 - (void)request:(OSSystemExtensionRequest *)r didFinishWithResult:(OSSystemExtensionRequestResult)result {
+    if (r!=self.change) {
+        if (self.probe==r) self.probe=nil;
+        return;
+    }
+    self.change=nil;
     self.approvalPending=NO;
     self.videoMessage=result==OSSystemExtensionRequestCompleted ? nil : L(@"Macを再起動してください",@"Restart your Mac");
     [self refreshCameras];
     [self updateSettings];
 }
 - (void)request:(OSSystemExtensionRequest *)r didFailWithError:(NSError *)error {
+    if (r!=self.change) {
+        if (self.probe==r) self.probe=nil;
+        return;
+    }
+    self.change=nil;
     self.approvalPending=NO;
     self.videoMessage=[NSString stringWithFormat:L(@"拡張エラー %ld。アプリケーションから起動してください",@"Extension error %ld. Launch from Applications"),(long)error.code];
     [self showSettings:nil];
@@ -125,6 +136,7 @@
             toggle.target=self; toggle.enabled=self.sending || active;
         }
         if (!self.sending) {
+            installed=installed || self.extensionEnabled.boolValue;
             NSMenuItem *setup=[menu addItemWithTitle:installed ? L(@"仮想カメラを削除…",@"Remove virtual camera…") : L(@"仮想カメラを有効にする…",@"Enable virtual camera…") action:@selector(extensionAction:) keyEquivalent:@""];
             setup.target=self; setup.tag=installed;
         }

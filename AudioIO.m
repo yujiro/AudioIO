@@ -95,6 +95,13 @@ static NSString *deviceUID(AudioDeviceID device) {
 
 @property (strong) NSWindow *settings;
 @property BOOL approvalPending;
+@property (strong) OSSystemExtensionRequest *probe;
+@property (strong) OSSystemExtensionRequest *change;
+@property (strong) NSTimer *settingsTimer;
+@property (strong) NSNumber *extensionEnabled;
+@property BOOL extensionPresent;
+@property NSInteger lastAccess;
+@property BOOL lastBridge;
 @property (strong) CameraChoice *choice;
 @property (strong) CameraFeed *feed;
 @property (copy) NSString *videoMessage;
