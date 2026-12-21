@@ -28,9 +28,26 @@ static AudioObjectPropertyAddress defaultAddress(BOOL input) {
     return addr(input ? kAudioHardwarePropertyDefaultInputDevice : kAudioHardwarePropertyDefaultOutputDevice,
                 kAudioObjectPropertyScopeGlobal);
 }
+static NSString *const followKey = @"FollowSoundEffects";
+static BOOL followsOutput(void) {
+    return [NSUserDefaults.standardUserDefaults boolForKey:followKey];
+}
+static AudioObjectPropertyAddress effectsAddress(void) {
+    return addr(kAudioHardwarePropertyDefaultSystemOutputDevice,kAudioObjectPropertyScopeGlobal);
+}
 #ifdef AUDIOIO_TEST
 #include "tests/Devices.h"
 #else
+static OSStatus readEffects(AudioDeviceID *idOut) {
+    AudioObjectPropertyAddress p=effectsAddress();
+    UInt32 size=sizeof(*idOut);
+    return AudioObjectGetPropertyData(kAudioObjectSystemObject,&p,0,NULL,&size,idOut);
+}
+static BOOL acceptsEffects(AudioDeviceID device) {
+    AudioObjectPropertyAddress p=addr(kAudioDevicePropertyDeviceCanBeDefaultSystemDevice,kAudioDevicePropertyScopeOutput);
+    UInt32 allowed=0, size=sizeof(allowed);
+    return AudioObjectGetPropertyData(device,&p,0,NULL,&size,&allowed)==noErr && allowed;
+}
 static OSStatus currentDevice(BOOL input, AudioDeviceID *device) {
     AudioObjectPropertyAddress property = defaultAddress(input);
     UInt32 size = sizeof(*device);
@@ -87,7 +104,8 @@ static NSString *deviceUID(AudioDeviceID device) {
 
 #import "CameraFeed.h"
 @interface AudioIO : NSObject <NSApplicationDelegate, NSMenuDelegate, NSWindowDelegate, OSSystemExtensionRequestDelegate> {
-    RestoreBudget budget[2];
+    RestoreBudget budget[2], effectsBudget;
+    AudioDeviceID effectsTarget;
     BOOL listenerFailed;
     BOOL launched;
     unsigned selectionGeneration[2];
@@ -107,6 +125,8 @@ static NSString *deviceUID(AudioDeviceID device) {
 @property (copy) NSString *videoMessage;
 @property (copy) NSDictionary *videoDevices;
 @property BOOL sending;
+@property (copy) NSString *effectsStatus;
+@property (weak) NSTextField *effectsLabel;
 @property (copy) NSString *inputStatus;
 @property (copy) NSString *outputStatus;
 @property (strong) NSStatusItem *statusItem;
@@ -170,10 +190,52 @@ static NSDictionary *pin(BOOL input) {
     }
     return status;
 }
+- (NSString *)syncEffects {
+    if (!followsOutput()) return nil;
+    AudioDeviceID target=0, actual=0;
+    if (currentDevice(NO,&target) || !target)
+        return L(@"出力装置が見つかりません",@"No output device available");
+    if (readEffects(&actual))
+        return L(@"サウンドエフェクトの再生装置を取得できません",@"Cannot read the sound effects device");
+    if (target==actual) return nil;
+    if (!acceptsEffects(target))
+        return L(@"この出力装置ではサウンドエフェクトを再生できません",@"This output cannot play system sound effects");
+    if (target!=effectsTarget) {
+        effectsTarget=target;
+        effectsBudget=(RestoreBudget){0};
+    }
+    if (!allowRestore(&effectsBudget,NSProcessInfo.processInfo.systemUptime))
+        return L(@"再生装置の変更が競合しています。オフにしてから再度オンにしてください。",@"Conflicting sound effects settings. Turn sync off and on to retry.");
+    AudioObjectPropertyAddress p=effectsAddress();
+    OSStatus err=AudioObjectSetPropertyData(kAudioObjectSystemObject,&p,0,NULL,sizeof(target),&target);
+    if (err) return [NSString stringWithFormat:L(@"効果音の切替に失敗しました（%d）",@"Sound effects switch failed (%d)"),(int)err];
+    if (readEffects(&actual) || actual!=target) {
+        [self performSelector:@selector(reconcile) withObject:nil afterDelay:1];
+        return L(@"効果音の再生装置を確認中…",@"Checking sound effects device…");
+    }
+    return nil;
+}
+- (NSString *)effectsDetail {
+    if (!followsOutput()) return L(@"オンにすると、出力を変更したときに通知音や警告音も同じ装置で再生します。",@"When enabled, alerts and notifications follow your audio output.");
+    return self.effectsStatus ?: [NSString stringWithFormat:L(@"効果音の再生装置　%@",@"Sound effects play through %@"),routeName(NO)];
+}
+- (void)refreshEffects {
+    self.effectsStatus=[self syncEffects];
+    if (self.effectsLabel) {
+        self.effectsLabel.stringValue=[self effectsDetail];
+        self.effectsLabel.textColor=self.effectsStatus ? NSColor.systemOrangeColor : NSColor.secondaryLabelColor;
+    }
+}
+- (void)toggleEffects:(NSButton *)sender {
+    [NSUserDefaults.standardUserDefaults setBool:sender.state==NSControlStateValueOn forKey:followKey];
+    effectsBudget=(RestoreBudget){0};
+    [self refreshEffects];
+}
 - (void)reconcile {
     [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(reconcile) object:nil];
     self.outputStatus = [self restorePin:NO];
     self.inputStatus = [self restorePin:YES];
+    [self refreshEffects];
     [self refreshTitle];
 }
 - (void)routeChanged {
@@ -233,10 +295,10 @@ static NSDictionary *pin(BOOL input) {
 - (void)applicationDidFinishLaunching:(NSNotification *)notification {
     self.statusItem = [[NSStatusBar systemStatusBar] statusItemWithLength:NSVariableStatusItemLength];
     AudioObjectPropertyAddress watched[] = {
-        defaultAddress(NO), defaultAddress(YES),
+        defaultAddress(NO), defaultAddress(YES), effectsAddress(),
         addr(kAudioHardwarePropertyDevices, kAudioObjectPropertyScopeGlobal)
     };
-    for (int i = 0; i < 3; i++) {
+    for (size_t i = 0; i < sizeof(watched)/sizeof(watched[0]); i++) {
         OSStatus result = AudioObjectAddPropertyListenerBlock(kAudioObjectSystemObject, &watched[i],
             dispatch_get_main_queue(), ^(UInt32 count, const AudioObjectPropertyAddress *changes) {
                 [self routeChanged];
@@ -344,6 +406,7 @@ static NSDictionary *pin(BOOL input) {
     NSArray<NSNumber *> *devices = availableDevices();
     [self appendDevices:devices input:NO to:menu];
     [self addPinControl:NO to:menu];
+    if (self.effectsStatus) [self addText:self.effectsStatus to:menu];
     [menu addItem:NSMenuItem.separatorItem];
     [self appendDevices:devices input:YES to:menu];
     [self addPinControl:YES to:menu];

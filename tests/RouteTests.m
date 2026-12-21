@@ -40,6 +40,22 @@ int main(void) {
         fault=0; ignoreWrite=YES; [app reconcile]; assert(app.outputStatus);
         assert([trimName(@"0123456789abcdefghi") hasSuffix:@"…"]);
         clearPins();
+        ignoreWrite=NO;
+        app=[AudioIO new];
+        activeIDs[0]=1; activeIDs[1]=2;
+        before=writes;
+        [app reconcile]; assert(!followsOutput() && effectsID==3 && before==writes);
+        [NSUserDefaults.standardUserDefaults setBool:YES forKey:followKey];
+        [app reconcile]; assert(effectsID==1 && writes==before+1);
+        [app reconcile]; assert(writes==before+1);
+        activeIDs[0]=3; [app reconcile]; assert(effectsID==3 && activeIDs[1]==2);
+        effectsID=1; [app reconcile]; assert(effectsID==3);
+        activeIDs[0]=5; [app reconcile]; assert(effectsID==3 && app.effectsStatus);
+        activeIDs[0]=1; fault=-77; [app reconcile]; assert([app.effectsStatus containsString:@"-77"]);
+        fault=0; [app reconcile]; assert(!app.effectsStatus && effectsID==1);
+        [NSUserDefaults.standardUserDefaults removeObjectForKey:followKey];
+        activeIDs[0]=3; [app reconcile]; assert(effectsID==1);
+        puts("PASS: sound effects opt-in, sync, external changes, unsupported output, failure and opt-out");
         if (getenv("MENU_TEST")) {
             [NSApplication sharedApplication];
             NSMenu *menu=[NSMenu new]; menu.autoenablesItems=NO;
@@ -52,7 +68,17 @@ int main(void) {
             assert(settings && settings.target==app && settings.action==@selector(showSettings:));
             [app showSettings:nil];
             assert(app.settings.visible && app.settings.frame.size.height>100);
+            NSButton *follow=nil;
+            for (NSView *v in [(NSStackView *)app.settings.contentView arrangedSubviews])
+                if ([v isKindOfClass:NSButton.class] && [(NSButton *)v action]==@selector(toggleEffects:)) follow=(NSButton *)v;
+            assert(follow && follow.state==NSControlStateValueOff);
+            [follow performClick:nil];
+            assert(followsOutput() && effectsID==3 && [app.effectsLabel.stringValue containsString:deviceName(3)]);
+            [app updateSettings];
+            assert(followsOutput());
             [app.settings close];
+            [NSUserDefaults.standardUserDefaults removeObjectForKey:followKey];
+            puts("PASS: sound effects checkbox and device label");
             assert([menu itemWithTitle:L(@"終了",@"Quit AudioIO")]);
         }
         puts("PASS: independent pins, removal, reconnect, rate limit, rejected and delayed changes, truncation");

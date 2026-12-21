@@ -116,7 +116,14 @@
         [stack setCustomSpacing:20 afterView:stack.arrangedSubviews.lastObject];
     }
     line(L(@"サウンド",@"Sound"),YES);
-    line(L(@"「出力」と「入力」で既定の機器を確認できます。音声の切り替えにマイクのアクセス許可は不要です。",@"Check default devices under Output and Input. Switching audio does not require microphone access."),NO);
+    NSButton *follow=[NSButton checkboxWithTitle:L(@"サウンドエフェクトの再生装置を出力装置と同じにする",@"Play sound effects through the selected output") target:self action:@selector(toggleEffects:)];
+    follow.state=followsOutput() ? NSControlStateValueOn : NSControlStateValueOff;
+    [stack addArrangedSubview:follow];
+    line([self effectsDetail],NO);
+    self.effectsLabel=(NSTextField *)stack.arrangedSubviews.lastObject;
+    self.effectsLabel.maximumNumberOfLines=2;
+    [self.effectsLabel.heightAnchor constraintEqualToConstant:36].active=YES;
+    if (self.effectsStatus) self.effectsLabel.textColor=NSColor.systemOrangeColor;
     link(L(@"サウンド設定を開く ↗",@"Open Sound Settings ↗"),@"com.apple.preference.sound");
     NSSize size=stack.fittingSize;
     self.settings.contentView=stack;
